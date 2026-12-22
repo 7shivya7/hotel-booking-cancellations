@@ -1,4 +1,4 @@
-# Builds everything from the raw data: figures, README, slides.
+# Builds everything from the raw data: figures, results, README, slides.
 # From the project folder: Rscript run.R
 
 suppressPackageStartupMessages(library(tidyverse))
@@ -9,6 +9,7 @@ if (!l10n_info()[["UTF-8"]]) invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
 
 results <- analyse("data/hotel_bookings.csv")
 invisible(save_figures(results))
+write_csv(headline_numbers(results), "results/headline-numbers.csv")
 
 # Both documents read `results`, so their numbers always match the data
 knitr::knit("README.Rmd", "README.md", quiet = TRUE)

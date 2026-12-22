@@ -35,9 +35,25 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 
 **One result didn't hold up.** Groups look like the worst channel at `r pct(groups[1])` cancelled, but that drops to `r pct(groups[2])` once I remove repeated rows. I report both and don't draw conclusions about groups.
 
+## Built with
+
+| | |
+|---|---|
+| **Type of project** | Exploratory analysis, predictive model and slide deck |
+| **Language** | R, with some CSS for the slides |
+| **Data work** | tidyverse (dplyr, tidyr, readr, purrr, lubridate) |
+| **Charts** | ggplot2, ragg |
+| **Models** | Logistic regression (base R `glm`), random forest (ranger) |
+| **Statistics** | Bootstrap intervals, AUC, calibration, power calculation |
+| **Report** | R Markdown and knitr, printed to PDF with Chrome |
+| **Testing** | testthat, run by GitHub Actions on Ubuntu |
+| **Platform** | Runs from the command line or RStudio |
+
 ## How it works
 
 `run.R` reads the raw file and rebuilds the figures, the slides and this README, so every number comes from the data.
+
+**You can check the results.** The main numbers are listed in [`results/headline-numbers.csv`](results/headline-numbers.csv), each with the function that produces it. On every push, a test reruns the analysis from the raw file and fails if any of them no longer match.
 
 | File | What's in it |
 |---|---|
@@ -47,7 +63,8 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 | `R/plots.R` | One function per chart, with a shared theme |
 | `R/analysis.R` | Puts the results together |
 | `R/export.R` | Prints the slides to PDF |
-| `tests/` | Tests for the cleaning, metrics and model functions, run on every push |
+| `results/` | The main numbers, and where each one comes from |
+| `tests/` | Tests for the functions, plus the rerun of the published numbers |
 | `deck/` | The slides as R Markdown, HTML and PDF |
 
 ## Run it
@@ -68,4 +85,17 @@ Rscript tests/testthat.R
 
 [Hotel booking demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) on Kaggle. The file here is the [TidyTuesday copy](https://github.com/rfordatascience/tidytuesday/tree/main/data/2020/2020-02-11) of the same dataset. Original source: Antonio, Almeida and Nunes, "Hotel booking demand datasets", [Data in Brief, 2019](https://www.sciencedirect.com/science/article/pii/S2352340918315191).
 
-The fonts in `fonts/` are Young Serif and Hind, both under the SIL Open Font License.
+## Limits
+
+- The data covers one resort hotel in the Algarve and one city hotel in Lisbon, from July 2015 to August 2017.
+- It shows what goes along with cancelling, not what causes it. My recommendations are ideas to test, not proven fixes.
+- Room value is what was booked. The data doesn't show which rooms were sold again, so I can't say how much money was lost.
+- The file records each booking as it stood the day before arrival, so some details may have changed since it was made. On bookings that were never edited, the model's AUC is the same to two decimals (`r sprintf("%.2f", r$at_booking_unedited$auc[["Logistic regression"]])`).
+- `r scales::comma(r$n_repeats)` rows are exact copies of another row, and there's no booking ID to tell whether they're errors.
+
+## Can this be reused?
+
+- **The results: not for other hotels.** The percentages and the model describe these two hotels in those years. Don't use them as industry benchmarks or to make decisions about another hotel. The method can be rerun on another hotel's bookings.
+- **The data: yes, with credit.** It was published with an [open access article under CC BY 4.0](https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/). Please credit Antonio, Almeida and Nunes, and check the source's terms for your own use.
+- **The code: please ask me first.** I haven't added a licence yet.
+- **The fonts: yes.** Young Serif and Hind are under the SIL Open Font License, included in `fonts/`.

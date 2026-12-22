@@ -322,8 +322,8 @@ time to sell the room again. Contact the highest-value bookings that are
 still live.
 </li>
 <li>
-<b>Run the reconfirmation test</b>It costs little, and it shows whether
-the message works before anyone builds a process around it.
+<b>Run the reconfirmation test</b>It shows whether the message works
+before anyone builds a process around it.
 </li>
 <li>
 <b>Plan with the risk score</b>Add up the scores for a date to forecast
@@ -357,20 +357,23 @@ lost.</p>
 Intervals
 </h3>
 <p>I resampled arrival dates, not single bookings, because bookings for
-the same date often cancel together.</p>
+the same date cancel together more than chance would explain.</p>
 </div>
 <div>
 <h3>
 What I kept out of the model
 </h3>
-<p>Country, assigned room, booking changes and parking can be updated
-after booking, so they would give away the answer. I left out deposit
-type because of the odd non-refundable records.</p>
+<p>Country, assigned room, booking changes and parking can be filled in
+or updated after booking, so they would give away the answer. I left out
+deposit type because of the odd non-refundable records.</p>
 <h3>
 Limits
 </h3>
 <p>Two hotels in one country, before 2020. The patterns show what goes
 along with cancelling, not what causes it.</p>
+<p>The file records each booking as it stood the day before arrival, so
+some details may have changed since it was made. On bookings that were
+never edited, the model scores about the same (AUC 0.75).</p>
 </div>
 </section>
 

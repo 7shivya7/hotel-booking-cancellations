@@ -60,8 +60,53 @@ analyse <- function(path) {
     test_plan     = plan_test(still_live(online)),
     at_booking    = run_model(bookings),
     at_four_weeks = run_model(still_live(bookings)),
+    # The file records bookings as they stood the day before arrival, so check
+    # the model on the ones that were never edited
+    at_booking_unedited  = run_model(filter(bookings, booking_changes == 0)),
     at_four_weeks_unique = run_model(still_live(distinct(bookings)))
   )
+}
+
+#' The numbers quoted in the README and slides, with the function behind each.
+#' Saved to results/ and checked by the tests, so a changed result can't slip by.
+headline_numbers <- function(results) {
+  rate_for <- function(name, band) {
+    filter(results$by_lead, channel == name, lead_band == band, rows == "All rows")$rate
+  }
+  still_booked <- filter(results$moments, moment == "Still booked at four weeks")$rate
+  groups       <- filter(results$repeats, channel == "Groups")$rate
+  online       <- "Online travel agents"
+
+  tribble(
+    ~result, ~value, ~source,
+    "Bookings in the raw file", results$n_raw, "read_bookings",
+    "Rows removed in cleaning", sum(results$removed$n), "flag_problems",
+    "Repeated rows", results$n_repeats, "analyse",
+    "Cancelled or no-show", results$overall$rate, "summarise_cancellations",
+    "Room value of those bookings (euros)",
+    results$overall$cancelled_value, "summarise_cancellations",
+    "Online, booked 0-7 days ahead: cancelled", rate_for(online, "0-7"), "summarise_cancellations",
+    "Online, booked over 180 days ahead: cancelled",
+    rate_for(online, "Over 180"), "summarise_cancellations",
+    "Direct, booked over 180 days ahead: cancelled",
+    rate_for("Direct", "Over 180"), "summarise_cancellations",
+    "Online, booked 31-90 days ahead, live at four weeks: lost", still_booked[1], "still_live",
+    "Online, booked over 180 days ahead, live at four weeks: lost", still_booked[3], "still_live",
+    "Groups cancelled, all rows", groups[1], "compare_without_repeats",
+    "Groups cancelled, without repeats", groups[2], "compare_without_repeats",
+    "Logistic regression AUC, when booked",
+    results$at_booking$auc[["Logistic regression"]], "run_model",
+    "Same, bookings never edited",
+    results$at_booking_unedited$auc[["Logistic regression"]], "run_model",
+    "Logistic regression AUC, at four weeks",
+    results$at_four_weeks$auc[["Logistic regression"]], "run_model",
+    "Cancelled value reached, sorted by room value",
+    results$at_four_weeks$captured[["Room value"]], "capture_curve",
+    "Cancelled value reached, risk times value",
+    results$at_four_weeks$captured[["Risk times value"]], "capture_curve",
+    "Bookings needed for the test", 2 * results$test_plan$per_group, "plan_test"
+  ) |>
+    mutate(value = round(value, 4))
 }
 
 save_figures <- function(results) {

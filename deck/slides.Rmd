@@ -156,7 +156,7 @@ A message could prompt guests to cancel sooner, or it could do nothing. A simple
 <h2>What I would do</h2>
 <ol class="actions">
 <li><b>Step in at four weeks, not at booking</b>Early cancellations leave time to sell the room again. Contact the highest-value bookings that are still live.</li>
-<li><b>Run the reconfirmation test</b>It costs little, and it shows whether the message works before anyone builds a process around it.</li>
+<li><b>Run the reconfirmation test</b>It shows whether the message works before anyone builds a process around it.</li>
 <li><b>Plan with the risk score</b>Add up the scores for a date to forecast how many rooms will come free, and check it against what happens.</li>
 <li><b>Fix the records</b>Add a booking ID, and check why `r pct(non_refund)` of non-refundable bookings are marked as cancelled.</li>
 </ol>
@@ -175,16 +175,18 @@ Average daily rate times nights. It is what was booked, not what was lost.
 
 <h3>Intervals</h3>
 
-I resampled arrival dates, not single bookings, because bookings for the same date often cancel together.
+I resampled arrival dates, not single bookings, because bookings for the same date cancel together more than chance would explain.
 
 </div><div>
 <h3>What I kept out of the model</h3>
 
-Country, assigned room, booking changes and parking can be updated after booking, so they would give away the answer. I left out deposit type because of the odd non-refundable records.
+Country, assigned room, booking changes and parking can be filled in or updated after booking, so they would give away the answer. I left out deposit type because of the odd non-refundable records.
 
 <h3>Limits</h3>
 
 Two hotels in one country, before 2020. The patterns show what goes along with cancelling, not what causes it.
+
+The file records each booking as it stood the day before arrival, so some details may have changed since it was made. On bookings that were never edited, the model scores about the same (AUC `r sprintf("%.2f", r$at_booking_unedited$auc[["Logistic regression"]])`).
 
 </div>
 </section>

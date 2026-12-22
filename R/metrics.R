@@ -2,7 +2,7 @@
 
 LATE_DAYS <- 28 # a cancellation inside the last four weeks counts as late
 
-#' Bookings, cancellation rate and room value for any grouping.
+# Bookings, cancellation rate and room value for any grouping.
 summarise_cancellations <- function(bookings, ...) {
   bookings |>
     group_by(...) |>
@@ -15,14 +15,16 @@ summarise_cancellations <- function(bookings, ...) {
     )
 }
 
-#' Run one summary on all rows and again without the repeated ones.
-compare_without_repeats <- function(bookings, summary_fn, ...) {
-  list("All rows" = bookings, "Without repeats" = distinct(bookings)) |>
-    map(summary_fn, ...) |>
-    list_rbind(names_to = "rows")
+# The same summary with every row, and without the repeated ones.
+compare_without_repeats <- function(bookings, ...) {
+  bind_rows(
+    "All rows"        = summarise_cancellations(bookings, ...),
+    "Without repeats" = summarise_cancellations(distinct(bookings), ...),
+    .id = "rows"
+  )
 }
 
-#' Share of cancellations by how many weeks of notice they gave.
+# Share of cancellations by how many weeks of notice they gave.
 notice_by_week <- function(bookings, max_weeks = 26) {
   bookings |>
     filter(!is.na(notice_days)) |>
@@ -30,57 +32,53 @@ notice_by_week <- function(bookings, max_weeks = 26) {
     mutate(share = n / sum(n))
 }
 
-#' Bookings that are still on the books `days` before arrival.
-#'
-#' This is what the hotel can see at that moment: bookings made later don't
-#' exist yet, and bookings already cancelled are gone. Whatever is still marked
-#' as cancelled here fell through after that point.
+# Bookings that are still on the books `days` before arrival.
+#
+# This is what the hotel can see at that moment: bookings made later don't
+# exist yet, and bookings already cancelled are gone. Whatever is still marked
+# as cancelled here fell through after that point.
 still_live <- function(bookings, days = LATE_DAYS) {
   filter(bookings, lead_time >= days, is.na(notice_days) | notice_days < days)
 }
 
-#' Cancellation rates with 95% intervals, from resampling arrival dates.
-#'
-#' Bookings for the same date tend to cancel together (a group, an event), so
-#' treating each booking as independent would make the intervals too narrow.
-rate_intervals <- function(bookings, ..., reps = 1000, seed = 2017) {
-  set.seed(seed)
-  dates <- unique(bookings$arrival)
-  # times each date is drawn in each resample: one row per date, one column per rep
+# Cancellation rates with 95% intervals, from resampling arrival dates.
+#
+# Bookings for the same date tend to cancel together (a group, an event), so
+# treating each booking as independent would make the intervals too narrow.
+rate_intervals <- function(bookings, ..., reps = 1000) {
+  set.seed(2017)
+  dates <- as.character(unique(bookings$arrival))
+  # How many times each date (row) is drawn in each resample (column)
   draws <- rmultinom(reps, length(dates), rep(1, length(dates)))
+  rownames(draws) <- dates
 
   bookings |>
     group_by(...) |>
-    group_modify(\(cell, key) {
-      day       <- factor(match(cell$arrival, dates), levels = seq_along(dates))
-      total     <- as.vector(table(day))
-      cancelled <- as.vector(table(day[cell$cancelled]))
-      resampled <- colSums(draws * cancelled) / colSums(draws * total)
+    group_modify(\(group, key) {
+      daily <- summarise(group, total = n(), lost = sum(cancelled), .by = arrival)
+      times_drawn <- draws[as.character(daily$arrival), ]
+      rates <- colSums(times_drawn * daily$lost) / colSums(times_drawn * daily$total)
       tibble(
-        bookings = nrow(cell),
-        rate     = mean(cell$cancelled),
-        low      = quantile(resampled, 0.025, names = FALSE),
-        high     = quantile(resampled, 0.975, names = FALSE)
+        rate = mean(group$cancelled),
+        low  = quantile(rates, 0.025, names = FALSE),
+        high = quantile(rates, 0.975, names = FALSE)
       )
     }) |>
     ungroup()
 }
 
-#' Size of the reconfirmation test: how many bookings, and how many months.
-#'
-#' `drop` is the smallest relative improvement worth detecting.
-plan_test <- function(live_online, drop = 0.2, power = 0.8) {
-  last_minute <- with(
-    live_online,
-    coalesce(notice_days < 14, FALSE) | reservation_status == "No-Show"
-  )
-  baseline  <- mean(last_minute)
-  per_group <- ceiling(power.prop.test(p1 = baseline, p2 = baseline * (1 - drop), power = power)$n)
-  months    <- n_distinct(floor_date(live_online$arrival, "month"))
-  per_month <- nrow(live_online) / months
+# How many bookings and months the reconfirmation test needs.
+# `drop` is the smallest relative improvement worth detecting.
+plan_test <- function(live_online, drop = 0.2) {
+  lost_late <- coalesce(live_online$notice_days < 14, FALSE) |
+    live_online$reservation_status == "No-Show"
+  baseline  <- mean(lost_late)
+  target    <- baseline * (1 - drop)
+  bookings  <- 2 * ceiling(power.prop.test(p1 = baseline, p2 = target, power = 0.8)$n)
+  per_month <- nrow(live_online) / n_distinct(floor_date(live_online$arrival, "month"))
+
   list(
-    baseline = baseline, target = baseline * (1 - drop), drop = drop,
-    per_group = per_group, per_month = per_month,
-    months = ceiling(2 * per_group / per_month)
+    baseline = baseline, target = target, bookings = bookings,
+    per_month = per_month, months = ceiling(bookings / per_month)
   )
 }

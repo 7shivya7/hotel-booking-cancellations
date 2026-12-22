@@ -11,18 +11,17 @@ TILES  <- c("#dfe8f7", "#a9c1e8", "#6b93d3", "#2f62b8", "#12336f")
 label_pct  <- scales::label_percent(accuracy = 1)
 label_euro <- function(x) sprintf("\u20ac%.1fM", x / 1e6)
 
-#' Make the fonts in fonts/ available to ragg, so nobody has to install them.
+# Make the fonts in fonts/ available to ragg, so nobody has to install them.
 register_fonts <- function(dir = "fonts") {
-  if (!"Deck" %in% systemfonts::registry_fonts()$family) {
-    systemfonts::register_font(
-      "Deck",
-      plain = file.path(dir, "Hind-Regular.ttf"),
-      bold  = file.path(dir, "Hind-SemiBold.ttf")
-    )
-  }
+  if ("Deck" %in% systemfonts::registry_fonts()$family) return(invisible())
+  systemfonts::register_font(
+    "Deck",
+    plain = file.path(dir, "Hind-Regular.ttf"),
+    bold  = file.path(dir, "Hind-SemiBold.ttf")
+  )
 }
 
-#' Bold label in the deck font, used for the values printed on the charts.
+# Bold label in the deck font, used for the values printed on the charts.
 label_text <- function(..., size = 5.8, fontface = "bold") {
   geom_text(..., family = "Deck", fontface = fontface, size = size, colour = INK)
 }
@@ -44,7 +43,12 @@ theme_deck <- function(grid = c("y", "x", "none")) {
     )
 }
 
-#' One tile per day of arrivals: months down, days across.
+# For horizontal charts, where the names on the left need to stand out.
+theme_deck_bars <- function() {
+  theme_deck("x") + theme(axis.text.y = element_text(colour = INK, size = rel(1.05)))
+}
+
+# One tile per day of arrivals: months down, days across.
 plot_tile_wall <- function(daily) {
   daily |>
     mutate(
@@ -74,7 +78,7 @@ plot_tile_wall <- function(daily) {
     guides(fill = guide_legend(title.position = "top", nrow = 1))
 }
 
-#' Cancellation rate by lead time and channel, one panel per hotel.
+# Cancellation rate by lead time and channel, one panel per hotel.
 plot_lead_time <- function(rates) {
   data <- mutate(rates, name = if_else(channel == "Direct", "Direct", "Online"))
   ends <- filter(data, lead_band == last(LEAD_LABELS))
@@ -96,7 +100,7 @@ plot_lead_time <- function(rates) {
           panel.spacing = unit(18, "pt"))
 }
 
-#' Booked room value by channel, split into kept and cancelled.
+# Booked room value by channel, split into kept and cancelled.
 plot_value <- function(by_channel) {
   data <- mutate(by_channel, channel = fct_reorder(channel, value))
   ggplot(data, aes(y = channel)) +
@@ -106,11 +110,10 @@ plot_value <- function(by_channel) {
     scale_x_continuous(labels = \(x) paste0("\u20ac", x / 1e6, "M"),
                        expand = expansion(c(0, 0.24))) +
     labs(x = "Room value as booked", y = NULL) +
-    theme_deck("x") +
-    theme(axis.text.y = element_text(colour = INK, size = rel(1.05)))
+    theme_deck_bars()
 }
 
-#' Weeks of notice, with the last four weeks picked out.
+# Weeks of notice, with the last four weeks picked out.
 plot_notice <- function(notice) {
   capped <- max(notice$week)
   ggplot(notice, aes(week, share, fill = week < LATE_DAYS / 7)) +
@@ -124,7 +127,7 @@ plot_notice <- function(notice) {
     theme_deck()
 }
 
-#' The same online bookings when made, and once four weeks are left.
+# The same online bookings when made, and once four weeks are left.
 plot_moments <- function(moments) {
   ends <- filter(moments, lead_band == last(LEAD_LABELS))
   ggplot(moments, aes(lead_band, rate, group = moment)) +
@@ -147,7 +150,7 @@ plot_moments <- function(moments) {
           panel.grid.major.y = element_line(colour = "#dba21c", linewidth = 0.4))
 }
 
-#' Predicted against actual. A perfect model sits on the diagonal.
+# Predicted against actual. A perfect model sits on the diagonal.
 plot_calibration <- function(calibration) {
   ggplot(calibration, aes(predicted, actual)) +
     geom_abline(colour = MUTED, linetype = "44", linewidth = 0.6) +
@@ -161,26 +164,23 @@ plot_calibration <- function(calibration) {
     theme_deck()
 }
 
-#' How much cancelled value each way of ordering the call list reaches.
-plot_capture <- function(curves, share) {
-  at_share <- curves |>
-    summarise(captured = captured_at(pick(contacted, captured), share), .by = order) |>
-    mutate(order = fct_reorder(order, captured))
+# How much cancelled value each way of ordering the call list reaches.
+plot_call_list <- function(reached) {
+  data <- enframe(reached, "order", "reached") |> mutate(order = fct_reorder(order, reached))
 
-  ggplot(at_share, aes(captured, order, fill = order == "Room value")) +
+  ggplot(data, aes(reached, order, fill = order == "Room value")) +
     geom_col(width = 0.5) +
-    geom_vline(xintercept = share, linetype = "42", colour = MUTED, linewidth = 0.7) +
-    label_text(aes(label = label_pct(captured)), hjust = -0.25) +
-    annotate("text", x = share, y = nlevels(at_share$order) + 0.5, label = "Picking at random",
+    geom_vline(xintercept = CONTACT_SHARE, linetype = "42", colour = MUTED, linewidth = 0.7) +
+    label_text(aes(label = label_pct(reached)), hjust = -0.25) +
+    annotate("text", x = CONTACT_SHARE, y = nrow(data) + 0.5, label = "Picking at random",
              hjust = -0.04, family = "Deck", colour = MUTED, size = 5) +
     scale_fill_manual(values = c("TRUE" = COBALT, "FALSE" = PALE)) +
     scale_x_continuous(labels = label_pct, expand = expansion(c(0, 0.16))) +
     labs(x = "Cancelled room value reached", y = NULL) +
-    theme_deck("x") +
-    theme(axis.text.y = element_text(colour = INK, size = rel(1.05)))
+    theme_deck_bars()
 }
 
-#' Cancellation rate per channel with and without repeated rows.
+# Cancellation rate per channel with and without repeated rows.
 plot_repeats <- function(comparison) {
   data <- mutate(comparison, channel = fct_reorder(channel, rate, max))
   ggplot(data, aes(rate, channel)) +
@@ -189,14 +189,12 @@ plot_repeats <- function(comparison) {
     scale_colour_manual(values = c("All rows" = COBALT, "Without repeats" = OCHRE), name = NULL) +
     scale_x_continuous(labels = label_pct, limits = c(0, 0.65), breaks = seq(0, 0.6, 0.2)) +
     labs(x = "Cancelled", y = NULL) +
-    theme_deck("x") +
+    theme_deck_bars() +
     theme(legend.position = "top", legend.justification = "left",
-          legend.text = element_text(size = rel(0.95)),
-          axis.text.y = element_text(colour = INK, size = rel(1.05)))
+          legend.text = element_text(size = rel(0.95)))
 }
 
-save_figure <- function(plot, name, width = 7.4, height = 5, bg = "white", dir = "figures") {
-  path <- file.path(dir, paste0(name, ".png"))
-  ggsave(path, plot, device = ragg::agg_png, width = width, height = height, dpi = 220, bg = bg)
-  path
+save_figure <- function(plot, name, width = 7.4, height = 5, bg = "white") {
+  ggsave(paste0("figures/", name, ".png"), plot, device = ragg::agg_png,
+         width = width, height = height, dpi = 220, bg = bg)
 }

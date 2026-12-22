@@ -1,19 +1,19 @@
-result,value,source
-Bookings in the raw file,119390,read_bookings
-Rows removed in cleaning,829,flag_problems
-Repeated rows,31926,analyse
-Cancelled or no-show,0.3726,summarise_cancellations
-Room value of those bookings (euros),16721789.12,summarise_cancellations
-"Online, booked 0-7 days ahead: cancelled",0.0963,summarise_cancellations
-"Online, booked over 180 days ahead: cancelled",0.5362,summarise_cancellations
-"Direct, booked over 180 days ahead: cancelled",0.2647,summarise_cancellations
-"Online, booked 31-90 days ahead, live at four weeks: lost",0.1924,still_live
-"Online, booked over 180 days ahead, live at four weeks: lost",0.1174,still_live
-"Groups cancelled, all rows",0.6121,compare_without_repeats
-"Groups cancelled, without repeats",0.2721,compare_without_repeats
-"Logistic regression AUC, when booked",0.752,run_model
-"Same, bookings never edited",0.7507,run_model
-"Logistic regression AUC, at four weeks",0.6035,run_model
-"Cancelled value reached, sorted by room value",0.425,capture_curve
-"Cancelled value reached, risk times value",0.4624,capture_curve
-Bookings needed for the test,7566,plan_test
+result,value
+Bookings in the raw file,119390
+Rows removed in cleaning,829
+Repeated rows,31926
+Share cancelled or no-show,0.3726
+"Room value of those bookings, in euros",16721789.12
+"Online, booked 0-7 days ahead: share lost",0.0963
+"Online, booked over 180 days ahead: share lost",0.5362
+"Direct, booked over 180 days ahead: share lost",0.2647
+"Online 31-90 days, live at four weeks: share lost",0.1924
+"Online over 180 days, live at four weeks: share lost",0.1174
+"Groups: share lost, all rows",0.6121
+"Groups: share lost, without repeats",0.2721
+AUC when booked,0.752
+"AUC when booked, bookings never edited",0.7507
+AUC at four weeks,0.6035
+"Value reached, sorted by room value",0.425
+"Value reached, sorted by risk times value",0.4624
+Bookings needed for the test,7566

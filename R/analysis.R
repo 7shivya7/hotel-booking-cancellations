@@ -3,25 +3,24 @@
 
 CONTACT_SHARE <- 0.2 # how many bookings the hotel could realistically contact
 
-run_model <- function(bookings, cutoff = as.Date("2017-01-01")) {
-  split  <- split_by_arrival(add_features(bookings), cutoff)
+run_model <- function(bookings) {
+  split  <- split_by_arrival(add_features(bookings), cutoff = as.Date("2017-01-01"))
   scores <- score_models(split)
   test   <- split$test
   risk   <- scores[["Logistic regression"]]
 
-  curves <- list(
+  call_orders <- list(
     "Risk times value" = risk * test$value,
     "Room value"       = test$value,
     "Risk"             = risk
-  ) |>
-    map(\(priority) capture_curve(test$cancelled, test$value, priority))
+  )
 
   list(
     auc         = map_dbl(scores, \(score) auc(test$cancelled, score)),
     calibration = calibrate(test$cancelled, risk),
-    curves      = list_rbind(curves, names_to = "order"),
-    captured    = map_dbl(curves, captured_at, CONTACT_SHARE),
-    n_test      = nrow(test)
+    reached     = map_dbl(call_orders, \(priority) {
+      value_reached(test$cancelled, test$value, priority, CONTACT_SHARE)
+    })
   )
 }
 
@@ -50,75 +49,65 @@ analyse <- function(path) {
     overall       = summarise_cancellations(bookings),
     daily         = summarise_cancellations(bookings, arrival),
     by_channel    = summarise_cancellations(known, channel),
-    by_lead       = compare_without_repeats(main_two, summarise_cancellations, channel, lead_band),
+    by_lead       = compare_without_repeats(main_two, channel, lead_band),
     by_hotel_lead = rate_intervals(main_two, hotel, channel, lead_band),
-    repeats       = compare_without_repeats(known, summarise_cancellations, channel),
+    repeats       = compare_without_repeats(known, channel),
     by_deposit    = summarise_cancellations(bookings, deposit_type),
     notice        = notice_by_week(bookings),
     late          = filter(bookings, notice_days < LATE_DAYS),
     moments       = rate_intervals(two_moments, moment, lead_band),
     test_plan     = plan_test(still_live(online)),
-    at_booking    = run_model(bookings),
-    at_four_weeks = run_model(still_live(bookings)),
+    at_booking    = run_model(known),
+    at_four_weeks = run_model(still_live(known)),
     # The file records bookings as they stood the day before arrival, so check
     # the model on the ones that were never edited
-    at_booking_unedited  = run_model(filter(bookings, booking_changes == 0)),
-    at_four_weeks_unique = run_model(still_live(distinct(bookings)))
+    at_booking_unedited  = run_model(filter(known, booking_changes == 0)),
+    at_four_weeks_unique = run_model(still_live(distinct(known)))
   )
 }
 
-#' The numbers quoted in the README and slides, with the function behind each.
-#' Saved to results/ and checked by the tests, so a changed result can't slip by.
+# The numbers quoted in the README and slides. They're saved to results/, and
+# the tests recalculate them from the raw file.
 headline_numbers <- function(results) {
-  rate_for <- function(name, band) {
-    filter(results$by_lead, channel == name, lead_band == band, rows == "All rows")$rate
-  }
-  still_booked <- filter(results$moments, moment == "Still booked at four weeks")$rate
-  groups       <- filter(results$repeats, channel == "Groups")$rate
-  online       <- "Online travel agents"
+  online  <- filter(results$by_lead, channel == "Online travel agents", rows == "All rows")
+  direct  <- filter(results$by_lead, channel == "Direct", rows == "All rows")
+  live    <- filter(results$moments, moment == "Still booked at four weeks")
+  groups  <- filter(results$repeats, channel == "Groups")
+  auc_for <- \(model) model$auc[["Logistic regression"]]
 
-  tribble(
-    ~result, ~value, ~source,
-    "Bookings in the raw file", results$n_raw, "read_bookings",
-    "Rows removed in cleaning", sum(results$removed$n), "flag_problems",
-    "Repeated rows", results$n_repeats, "analyse",
-    "Cancelled or no-show", results$overall$rate, "summarise_cancellations",
-    "Room value of those bookings (euros)",
-    results$overall$cancelled_value, "summarise_cancellations",
-    "Online, booked 0-7 days ahead: cancelled", rate_for(online, "0-7"), "summarise_cancellations",
-    "Online, booked over 180 days ahead: cancelled",
-    rate_for(online, "Over 180"), "summarise_cancellations",
-    "Direct, booked over 180 days ahead: cancelled",
-    rate_for("Direct", "Over 180"), "summarise_cancellations",
-    "Online, booked 31-90 days ahead, live at four weeks: lost", still_booked[1], "still_live",
-    "Online, booked over 180 days ahead, live at four weeks: lost", still_booked[3], "still_live",
-    "Groups cancelled, all rows", groups[1], "compare_without_repeats",
-    "Groups cancelled, without repeats", groups[2], "compare_without_repeats",
-    "Logistic regression AUC, when booked",
-    results$at_booking$auc[["Logistic regression"]], "run_model",
-    "Same, bookings never edited",
-    results$at_booking_unedited$auc[["Logistic regression"]], "run_model",
-    "Logistic regression AUC, at four weeks",
-    results$at_four_weeks$auc[["Logistic regression"]], "run_model",
-    "Cancelled value reached, sorted by room value",
-    results$at_four_weeks$captured[["Room value"]], "capture_curve",
-    "Cancelled value reached, risk times value",
-    results$at_four_weeks$captured[["Risk times value"]], "capture_curve",
-    "Bookings needed for the test", 2 * results$test_plan$per_group, "plan_test"
+  c(
+    "Bookings in the raw file"                           = results$n_raw,
+    "Rows removed in cleaning"                           = sum(results$removed$n),
+    "Repeated rows"                                      = results$n_repeats,
+    "Share cancelled or no-show"                         = results$overall$rate,
+    "Room value of those bookings, in euros"             = results$overall$cancelled_value,
+    "Online, booked 0-7 days ahead: share lost"          = first(online$rate),
+    "Online, booked over 180 days ahead: share lost"     = last(online$rate),
+    "Direct, booked over 180 days ahead: share lost"     = last(direct$rate),
+    "Online 31-90 days, live at four weeks: share lost"  = first(live$rate),
+    "Online over 180 days, live at four weeks: share lost" = last(live$rate),
+    "Groups: share lost, all rows"                       = first(groups$rate),
+    "Groups: share lost, without repeats"                = last(groups$rate),
+    "AUC when booked"                                    = auc_for(results$at_booking),
+    "AUC when booked, bookings never edited"             = auc_for(results$at_booking_unedited),
+    "AUC at four weeks"                                  = auc_for(results$at_four_weeks),
+    "Value reached, sorted by room value"      = results$at_four_weeks$reached[["Room value"]],
+    "Value reached, sorted by risk times value" =
+      results$at_four_weeks$reached[["Risk times value"]],
+    "Bookings needed for the test"                       = results$test_plan$bookings
   ) |>
-    mutate(value = round(value, 4))
+    round(4) |>
+    enframe(name = "result")
 }
 
 save_figures <- function(results) {
   register_fonts()
-  c(
-    save_figure(plot_tile_wall(results$daily), "tile-wall", width = 7.4, height = 7, bg = YELLOW),
-    save_figure(plot_lead_time(results$by_hotel_lead), "lead-time", width = 9.6, height = 5.2),
-    save_figure(plot_value(results$by_channel), "value"),
-    save_figure(plot_notice(results$notice), "notice", width = 11.4, height = 3.7),
-    save_figure(plot_moments(results$moments), "four-weeks", bg = YELLOW),
-    save_figure(plot_calibration(results$at_booking$calibration), "calibration", height = 6.2),
-    save_figure(plot_capture(results$at_four_weeks$curves, CONTACT_SHARE), "call-list"),
-    save_figure(plot_repeats(results$repeats), "repeats")
-  )
+  save_figure(plot_tile_wall(results$daily), "tile-wall", width = 7.4, height = 7, bg = YELLOW)
+  save_figure(plot_lead_time(results$by_hotel_lead), "lead-time", width = 9.6, height = 5.2)
+  save_figure(plot_value(results$by_channel), "value")
+  save_figure(plot_notice(results$notice), "notice", width = 11.4, height = 3.7)
+  save_figure(plot_moments(results$moments), "four-weeks", bg = YELLOW)
+  save_figure(plot_calibration(results$at_booking$calibration), "calibration", height = 6.2)
+  save_figure(plot_call_list(results$at_four_weeks$reached), "call-list")
+  save_figure(plot_repeats(results$repeats), "repeats")
 }

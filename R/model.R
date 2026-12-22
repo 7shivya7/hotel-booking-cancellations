@@ -11,7 +11,6 @@ RISK_FORMULA <- cancelled ~ hotel + log_lead + channel + customer_type +
 
 add_features <- function(bookings) {
   bookings |>
-    filter(!is.na(channel)) |>
     mutate(
       log_lead             = log1p(lead_time),
       has_cancelled_before = previous_cancellations > 0,
@@ -19,8 +18,8 @@ add_features <- function(bookings) {
     )
 }
 
-#' Train on the past, test on the future. A random split would let the model
-#' learn from bookings made after the ones it is tested on.
+# Train on the past, test on the future. A random split would let the model
+# learn from bookings made after the ones it is tested on.
 split_by_arrival <- function(features, cutoff) {
   list(
     train = filter(features, arrival < cutoff),
@@ -28,8 +27,8 @@ split_by_arrival <- function(features, cutoff) {
   )
 }
 
-#' Area under the ROC curve, from the rank-sum formula.
-#' It is the chance that a cancelled booking scores higher than a kept one.
+# Area under the ROC curve, from the rank-sum formula.
+# It is the chance that a cancelled booking scores higher than a kept one.
 auc <- function(cancelled, score) {
   ranks <- rank(score)
   n_yes <- sum(cancelled)
@@ -37,8 +36,8 @@ auc <- function(cancelled, score) {
   (sum(ranks[cancelled]) - n_yes * (n_yes + 1) / 2) / (n_yes * n_no)
 }
 
-#' Chance of cancelling for each test booking, from three models of rising
-#' complexity. The simplest one is the bar the others have to clear.
+# Chance of cancelling for each test booking, from three models of rising
+# complexity. The simplest one is the bar the others have to clear.
 score_models <- function(split) {
   baseline <- glm(cancelled ~ log_lead, data = split$train, family = binomial)
   logistic <- glm(RISK_FORMULA, data = split$train, family = binomial)
@@ -54,25 +53,16 @@ score_models <- function(split) {
   )
 }
 
-#' Predicted and actual rates in equal groups, from lowest to highest score.
+# Predicted and actual rates in equal groups, from lowest to highest score.
 calibrate <- function(cancelled, score, groups = 10) {
   tibble(cancelled, score, group = ntile(score, groups)) |>
     summarise(predicted = mean(score), actual = mean(cancelled), .by = group) |>
     arrange(group)
 }
 
-#' If staff work down a list from the highest `priority`, how much of the
-#' cancelled room value have they reached at each point?
-capture_curve <- function(cancelled, value, priority) {
-  tibble(cancelled, value, priority) |>
-    arrange(desc(priority)) |>
-    transmute(
-      contacted = row_number() / n(),
-      captured  = cumsum(value * cancelled) / sum(value * cancelled)
-    )
-}
-
-#' Read a capture curve at one point, such as the first 20% of bookings.
-captured_at <- function(curve, share) {
-  curve$captured[max(which(curve$contacted <= share))]
+# If staff contact the first `contacted` share of a list sorted by `priority`,
+# how much of the room value that will be cancelled do they reach?
+value_reached <- function(cancelled, value, priority, contacted) {
+  chosen <- rank(-priority, ties.method = "first") <= contacted * length(priority)
+  sum(value[chosen & cancelled]) / sum(value[cancelled])
 }

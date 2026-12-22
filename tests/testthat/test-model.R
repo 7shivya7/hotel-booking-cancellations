@@ -12,12 +12,9 @@ test_that("no booking is in both the training and test set", {
   expect_equal(nrow(split$train) + nrow(split$test), 4)
 })
 
-test_that("the capture curve follows the priority order", {
-  curve <- capture_curve(
-    cancelled = c(TRUE, FALSE, TRUE, FALSE),
-    value     = c(100, 500, 300, 100),
-    priority  = c(1, 2, 4, 3)
-  )
-  expect_equal(curve$captured, c(0.75, 0.75, 0.75, 1))
-  expect_equal(captured_at(curve, 0.5), 0.75)
+test_that("value reached follows the order of the call list", {
+  cancelled <- c(TRUE, FALSE, TRUE, FALSE)
+  value     <- c(100, 500, 300, 100)
+  expect_equal(value_reached(cancelled, value, priority = c(1, 2, 4, 3), contacted = 0.5), 0.75)
+  expect_equal(value_reached(cancelled, value, priority = value, contacted = 1), 1)
 })

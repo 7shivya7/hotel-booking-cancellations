@@ -12,7 +12,7 @@ test_that("rates and values are summarised per group", {
 })
 
 test_that("the comparison drops repeated rows", {
-  result <- compare_without_repeats(bookings, summarise_cancellations, channel)
+  result <- compare_without_repeats(bookings, channel)
   expect_equal(filter(result, channel == "Groups")$bookings, c(2, 1))
 })
 
@@ -50,5 +50,5 @@ test_that("a smaller effect needs a bigger test", {
   )
   plan <- plan_test(bookings, drop = 0.2)
   expect_equal(plan$baseline, 0.1)
-  expect_gt(plan_test(bookings, drop = 0.1)$per_group, plan$per_group)
+  expect_gt(plan_test(bookings, drop = 0.1)$bookings, plan$bookings)
 })

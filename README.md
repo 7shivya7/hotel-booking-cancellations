@@ -43,7 +43,7 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 
 `run.R` reads the raw file and rebuilds the figures, the slides and this README, so every number comes from the data.
 
-**You can check the results.** The main numbers are listed in [`results/headline-numbers.csv`](results/headline-numbers.csv), each with the function that produces it. On every push, a test reruns the analysis from the raw file and fails if any of them no longer match.
+**You can check the results.** The main numbers are listed in [`results/headline-numbers.csv`](results/headline-numbers.csv) and calculated in `headline_numbers()` in `R/analysis.R`. On every push, a test reruns the analysis from the raw file and fails if any of them no longer match.
 
 | File | What's in it |
 |---|---|
@@ -54,7 +54,7 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 | `R/analysis.R` | Puts the results together |
 | `install_packages.R`, `run.R` | Set-up, and the full rebuild |
 | `R/export.R` | Prints the slides to PDF |
-| `results/` | The main numbers, and where each one comes from |
+| `results/` | The main numbers in one file |
 | `tests/` | Tests for the functions, plus the rerun of the published numbers |
 | `deck/` | The slides as R Markdown, HTML and PDF |
 

@@ -8,7 +8,7 @@ walk(list.files("R", full.names = TRUE), source)
 if (!l10n_info()[["UTF-8"]]) invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
 
 results <- analyse("data/hotel_bookings.csv")
-invisible(save_figures(results))
+save_figures(results)
 write_csv(headline_numbers(results), "results/headline-numbers.csv")
 
 # Both documents read `results`, so their numbers always match the data

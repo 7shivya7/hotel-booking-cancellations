@@ -11,23 +11,11 @@ CHANNELS <- c(
   "Corporate"     = "Corporate"
 )
 
-#' Read the raw file with explicit types, so a changed column fails loudly.
 read_bookings <- function(path) {
-  readr::read_csv(
-    path,
-    na = c("", "NA"),
-    col_types = readr::cols(
-      .default = readr::col_double(),
-      hotel = "c", arrival_date_month = "c", meal = "c", country = "c",
-      market_segment = "c", distribution_channel = "c",
-      reserved_room_type = "c", assigned_room_type = "c",
-      deposit_type = "c", agent = "c", company = "c", customer_type = "c",
-      reservation_status = "c", reservation_status_date = "D"
-    )
-  )
+  readr::read_csv(path, na = c("", "NA"), show_col_types = FALSE)
 }
 
-#' Label every row that can't be a real stay. Real stays get NA.
+# Label every row that can't be a real stay. Real stays get NA.
 flag_problems <- function(raw) {
   raw |>
     mutate(
@@ -43,15 +31,14 @@ flag_problems <- function(raw) {
     )
 }
 
-#' Keep the real stays and add the columns the analysis needs.
-#'
-#' `value` is the room value as booked, not cash collected.
-#' `notice_days` is only set for cancellations, because no-shows give none.
+# Keep the real stays and add the columns the analysis needs.
+#
+# `value` is the room value as booked, not cash collected.
+# `notice_days` is only set for cancellations, because no-shows give none.
 clean_bookings <- function(flagged) {
   flagged |>
     filter(is.na(problem)) |>
-    transmute(
-      across(everything()),
+    mutate(
       cancelled   = is_canceled == 1,
       channel     = unname(CHANNELS[market_segment]),
       arrival     = make_date(

@@ -26,8 +26,8 @@ lead <- function(name, band, which = "All rows") {
 }
 moment <- function(name, band) filter(r$moments, moment == name, lead_band == band)$rate
 non_refund <- filter(r$by_deposit, deposit_type == "Non Refund")$rate
-reach        <- r$at_four_weeks$captured
-reach_unique <- r$at_four_weeks_unique$captured
+reach        <- r$at_four_weeks$reached
+reach_unique <- r$at_four_weeks_unique$reached
 plan <- r$test_plan
 ```
 
@@ -146,7 +146,7 @@ A message could prompt guests to cancel sooner, or it could do nothing. A simple
 <li><b>Who</b>Online bookings still live four weeks before arrival, about `r num(round(plan$per_month, -1))` a month.</li>
 <li><b>Split</b>Half get a message asking them to confirm or cancel. The other half get nothing.</li>
 <li><b>Measure</b>Bookings lost in the last two weeks, including no-shows. Today that's `r scales::percent(plan$baseline, 0.1)`.</li>
-<li><b>Decide</b>`r num(round(2 * plan$per_group, -2))` bookings, or about `r plan$months` months, are enough to spot a drop to `r scales::percent(plan$target, 0.1)`.</li>
+<li><b>Decide</b>`r num(round(plan$bookings, -2))` bookings, or about `r plan$months` months, are enough to spot a drop to `r scales::percent(plan$target, 0.1)`.</li>
 </ol>
 
 <p class="note" style="margin-top:24px">Sized for 80% power at the 5% level. A smaller effect would take longer to confirm.</p>

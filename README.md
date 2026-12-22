@@ -1,44 +1,57 @@
-# Hotel booking cancellations
 
-Which hotel bookings fall through, what were they worth, and what could a hotel do about it? I used R to answer that with about 119,000 real bookings from two hotels in Portugal.
+# Half of early online hotel bookings never happen
 
-**Read the report:** open `output/report.html` in a browser.
+I analyzed 119,390 bookings at two hotels in Portugal to find out which ones fall through, what they were worth, and who a hotel should call first.
+
+**[See the slides (PDF)](deck/slides.pdf)**
+
+<img src="figures/tile-wall.png" width="620" alt="A calendar with one tile per arrival date. Darker tiles are days when more bookings were cancelled.">
+
+Each tile is one day of arrivals. The darker it is, the more bookings were cancelled.
 
 ## What I found
 
-- 37% of bookings were cancelled or didn't show up.
-- The earlier someone books, the more likely they are to cancel. At the city hotel it goes from 12% for bookings in the last week to 71% for bookings over a year ahead.
-- Online travel agents account for 61% of the cancelled room value, and still most of it when I remove repeated rows.
-- Groups look like the worst channel at first (61% cancelled), but that drops to 27% without repeated rows, so I don't rely on it.
-- A logistic regression tested on 2017 arrivals puts 37% of cancellations in its riskiest fifth of bookings (AUC 0.75).
+**Booking early is a much bigger risk online.** Online travel agents go from 10% cancelled for bookings made in the last week to 54% for those made more than six months ahead. Direct bookings go from 8% to 26%.
+
+<img src="figures/lead-time.png" width="620" alt="Line chart of cancellation rate by lead time for online travel agents and direct bookings.">
+
+**Sort the call list by risk times room value.** If the hotel contacts 20% of its bookings, that order reaches 55% of the cancelled room value. Sorting by risk alone reaches 31%, and by value alone 50%.
+
+<img src="figures/call-list.png" width="620" alt="Line chart of cancelled room value reached by share of bookings contacted.">
+
+**One result didn't hold up.** Groups look like the worst channel at 61% cancelled, but that drops to 27% once I remove repeated rows. I report both and don't draw conclusions about groups.
+
+## How it works
+
+`run.R` reads the raw file and rebuilds the figures, the slides and this README, so every number comes from the data.
+
+| File | What's in it |
+|---|---|
+| `R/data.R` | Reading, checking and cleaning the bookings |
+| `R/metrics.R` | Cancellation rates, room value, notice given |
+| `R/model.R` | Three models compared, trained on 2015-2016 and tested on 2017 |
+| `R/plots.R` | One function per chart, with a shared theme |
+| `R/analysis.R` | Puts the results together |
+| `R/export.R` | Prints the slides to PDF |
+| `tests/` | Tests for the cleaning, metrics and model functions |
+| `deck/` | The slides as R Markdown, HTML and PDF |
 
 ## Run it
 
-You need R 4.1 or newer and pandoc (it comes with RStudio).
+You need R 4.3 or newer, pandoc (it comes with RStudio), and Chrome for the PDF.
 
-```r
-install.packages(c("tidyverse", "scales", "rmarkdown", "knitr"))
-```
+~~~r
+install.packages(c("tidyverse", "ranger", "ragg", "systemfonts", "scales",
+                   "knitr", "rmarkdown", "testthat"))
+~~~
 
-Then, from the project folder:
-
-```
-Rscript run_all.R
-```
-
-## Files
-
-| File | What it does |
-|---|---|
-| `data/hotel_bookings.csv` | The raw data, unchanged |
-| `R/01_clean.R` | Removes impossible rows and adds columns |
-| `R/02_analysis.R` | Cancellation rates, room value, notice given, check without repeated rows |
-| `R/03_model.R` | Logistic regression, trained on 2015-2016 and tested on 2017 |
-| `R/04_charts.R` | The five charts |
-| `R/05_checks.R` | Stops the run if the numbers don't add up |
-| `report.Rmd`, `report.css` | The report |
-| `run_all.R` | Runs everything |
+~~~
+Rscript run.R
+Rscript tests/testthat.R
+~~~
 
 ## Data
 
 [Hotel booking demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) on Kaggle. The file here is the [TidyTuesday copy](https://github.com/rfordatascience/tidytuesday/tree/main/data/2020/2020-02-11) of the same dataset. Original source: Antonio, Almeida and Nunes, "Hotel booking demand datasets", [Data in Brief, 2019](https://www.sciencedirect.com/science/article/pii/S2352340918315191).
+
+The fonts in `fonts/` are Young Serif and Hind, both under the SIL Open Font License.

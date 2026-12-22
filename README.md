@@ -1,7 +1,7 @@
 
 # Half of early online hotel bookings never happen
 
-[![Rebuild and test](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml/badge.svg)](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml)
+[![Rebuild and test](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml/badge.svg?event=push)](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml)
 
 I analyzed 119,390 bookings at two hotels in Portugal to find out which ones fall through, and when it's worth a hotel stepping in.
 
@@ -36,7 +36,7 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 | **Models** | Logistic regression (base R `glm`), random forest (ranger) |
 | **Statistics** | Bootstrap intervals, AUC, calibration, power calculation |
 | **Report** | R Markdown and knitr, printed to PDF with Chrome |
-| **Testing** | testthat, run by GitHub Actions on Ubuntu |
+| **Testing** | testthat, run by GitHub Actions |
 | **Platform** | Runs from the command line or RStudio |
 
 ## How it works
@@ -60,7 +60,7 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 
 ## Rebuild it yourself
 
-Everything you need is in this repository, including the data. There's no account, key or approval to ask for, and nothing depends on my computer. GitHub rebuilds the whole project on Windows, Mac and Linux after every change.
+Everything you need is in this repository, including the data. There's no account, key or approval to ask for, and nothing depends on my computer. GitHub rebuilds the whole project on Windows and Linux after every change, and on a Mac when I start that check myself.
 
 1. Install [R](https://cran.r-project.org) 4.3 or newer and [pandoc](https://pandoc.org/installing.html) (it comes with RStudio). Chrome is only needed for the PDF.
 2. Download the project:

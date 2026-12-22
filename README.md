@@ -105,6 +105,6 @@ It's the [Hotel booking demand](https://www.kaggle.com/datasets/jessemostipak/ho
 
 If you use or refer to this code, the slides or the findings, you need to credit me and link back here:
 
-> Shivya (7shivya7). *Hotel booking cancellations: which bookings fall through, and when to step in*. 2026. https://github.com/7shivya7/hotel-booking-cancellations
+> Shivya Kalra (7shivya7). *Hotel booking cancellations: which bookings fall through, and when to step in*. 2026. https://github.com/7shivya7/hotel-booking-cancellations
 
 You can also use **Cite this repository** at the top of the GitHub page. This covers my own work. The data belongs to its authors, so credit them separately.

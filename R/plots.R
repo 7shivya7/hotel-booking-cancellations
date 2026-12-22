@@ -22,10 +22,15 @@ register_fonts <- function(dir = "fonts") {
   }
 }
 
+#' Bold label in the deck font, used for the values printed on the charts.
+label_text <- function(..., size = 5.8, fontface = "bold") {
+  geom_text(..., family = "Deck", fontface = fontface, size = size, colour = INK)
+}
+
 theme_deck <- function(grid = c("y", "x", "none")) {
   grid <- match.arg(grid)
   line <- element_line(colour = "#e4e8f0", linewidth = 0.4)
-  theme_minimal(base_size = 16, base_family = "Deck") +
+  theme_minimal(base_size = 17, base_family = "Deck") +
     theme(
       text               = element_text(colour = INK),
       axis.text          = element_text(colour = MUTED, size = rel(0.9)),
@@ -69,24 +74,26 @@ plot_tile_wall <- function(daily) {
     guides(fill = guide_legend(title.position = "top", nrow = 1))
 }
 
-#' Cancellation rate by lead time, online agents against direct.
-plot_lead_time <- function(by_channel_lead) {
-  data <- filter(by_channel_lead, channel %in% c("Online travel agents", "Direct"))
-  ends <- filter(data, lead_band %in% range(as.ordered(lead_band)))
+#' Cancellation rate by lead time and channel, one panel per hotel.
+plot_lead_time <- function(rates) {
+  data <- mutate(rates, name = if_else(channel == "Direct", "Direct", "Online"))
+  ends <- filter(data, lead_band == last(LEAD_LABELS))
 
-  ggplot(data, aes(lead_band, rate, colour = channel, group = channel)) +
-    geom_line(linewidth = 1.3, lineend = "round") +
-    geom_point(size = 4) +
-    geom_text(
-      aes(label = label_pct(rate), vjust = if_else(channel == "Direct", 2.1, -1.2)),
-      data = ends, colour = INK, family = "Deck", fontface = "bold", size = 5.5
-    ) +
-    annotate("text", x = 3.1, y = c(0.505, 0.125), label = c("Online travel agents", "Direct"),
-             hjust = c(1, 0), family = "Deck", colour = INK, size = 5.5) +
-    scale_colour_manual(values = c("Online travel agents" = COBALT, "Direct" = OCHRE)) +
-    scale_y_continuous(labels = label_pct, limits = c(0, 0.62), breaks = seq(0, 0.6, 0.2)) +
+  ggplot(data, aes(lead_band, rate, colour = name, fill = name, group = name)) +
+    geom_ribbon(aes(ymin = low, ymax = high), alpha = 0.16, colour = NA) +
+    geom_line(linewidth = 1.4, lineend = "round") +
+    geom_point(size = 3.6) +
+    label_text(aes(label = paste(name, label_pct(rate))), data = ends, hjust = 0, nudge_x = 0.18) +
+    facet_wrap(vars(hotel)) +
+    scale_colour_manual(values = c(Online = COBALT, Direct = OCHRE),
+                        aesthetics = c("colour", "fill")) +
+    scale_x_discrete(expand = expansion(add = c(0.3, 1.9))) +
+    scale_y_continuous(labels = label_pct, limits = c(0, NA), expand = expansion(c(0, 0.05))) +
     labs(x = "Days between booking and arrival", y = "Cancelled") +
-    theme_deck()
+    theme_deck() +
+    theme(strip.text = element_text(face = "bold", hjust = 0, size = rel(1.05)),
+          axis.text.x = element_text(size = rel(0.8)),
+          panel.spacing = unit(18, "pt"))
 }
 
 #' Booked room value by channel, split into kept and cancelled.
@@ -95,10 +102,9 @@ plot_value <- function(by_channel) {
   ggplot(data, aes(y = channel)) +
     geom_col(aes(value), fill = PALE, width = 0.56) +
     geom_col(aes(cancelled_value), fill = COBALT, width = 0.56) +
-    geom_text(aes(value, label = label_euro(cancelled_value)),
-              hjust = -0.15, family = "Deck", fontface = "bold", colour = INK, size = 5.5) +
+    label_text(aes(value, label = label_euro(cancelled_value)), hjust = -0.15) +
     scale_x_continuous(labels = \(x) paste0("\u20ac", x / 1e6, "M"),
-                       expand = expansion(c(0, 0.17))) +
+                       expand = expansion(c(0, 0.24))) +
     labs(x = "Room value as booked", y = NULL) +
     theme_deck("x") +
     theme(axis.text.y = element_text(colour = INK, size = rel(1.05)))
@@ -106,15 +112,39 @@ plot_value <- function(by_channel) {
 
 #' Weeks of notice, with the last four weeks picked out.
 plot_notice <- function(notice) {
-  last <- max(notice$week)
+  capped <- max(notice$week)
   ggplot(notice, aes(week, share, fill = week < LATE_DAYS / 7)) +
     geom_col(width = 0.8) +
     scale_fill_manual(values = c("TRUE" = COBALT, "FALSE" = PALE)) +
-    scale_x_reverse(breaks = c(last, 20, 12, 4, 0),
-                    labels = c(paste0(last, "+"), "20", "12", "4", "0")) +
+    scale_x_reverse(breaks = c(capped, seq(24, 0, -4)),
+                    labels = \(x) if_else(x == capped, paste0(x, "+"), as.character(x)),
+                    expand = expansion(add = 0.3)) +
     scale_y_continuous(labels = label_pct, expand = expansion(c(0, 0.08))) +
-    labs(x = "Weeks before arrival", y = "Share of cancellations") +
+    labs(x = "Full weeks between cancelling and arrival", y = "Share of cancellations") +
     theme_deck()
+}
+
+#' The same online bookings when made, and once four weeks are left.
+plot_moments <- function(moments) {
+  ends <- filter(moments, lead_band == last(LEAD_LABELS))
+  ggplot(moments, aes(lead_band, rate, group = moment)) +
+    geom_errorbar(aes(ymin = low, ymax = high), width = 0.06, colour = INK, linewidth = 0.5) +
+    geom_line(aes(linetype = moment), colour = INK, linewidth = 1.4) +
+    geom_point(size = 4.5, colour = INK) +
+    label_text(aes(label = label_pct(rate)), vjust = -1.5, hjust = 1.1) +
+    label_text(aes(label = str_wrap(moment, 14)), data = ends, hjust = 0, nudge_x = 0.12,
+               fontface = "plain", lineheight = 0.9) +
+    scale_linetype_manual(
+      values = c("When booked" = "solid", "Still booked at four weeks" = "22")
+    ) +
+    scale_x_discrete(expand = expansion(add = c(0.4, 0.95))) +
+    scale_y_continuous(labels = label_pct, limits = c(0, 0.65), expand = expansion(0)) +
+    labs(x = "Days between booking and arrival", y = "Went on to cancel") +
+    theme_deck() +
+    theme(plot.background    = element_rect(fill = YELLOW, colour = NA),
+          axis.text          = element_text(colour = INK),
+          axis.title         = element_text(colour = INK),
+          panel.grid.major.y = element_line(colour = "#dba21c", linewidth = 0.4))
 }
 
 #' Predicted against actual. A perfect model sits on the diagonal.
@@ -134,30 +164,20 @@ plot_calibration <- function(calibration) {
 #' How much cancelled value each way of ordering the call list reaches.
 plot_capture <- function(curves, share) {
   at_share <- curves |>
-    group_by(order) |>
-    summarise(captured = captured_at(pick(contacted, captured), share))
+    summarise(captured = captured_at(pick(contacted, captured), share), .by = order) |>
+    mutate(order = fct_reorder(order, captured))
 
-  curves |>
-    group_by(order) |>
-    slice(unique(round(seq(1, n(), length.out = 300)))) |>
-    ggplot(aes(contacted, captured, colour = order)) +
-    geom_vline(xintercept = share, colour = MUTED, linewidth = 0.4) +
-    geom_line(linewidth = 1.3) +
-    geom_point(aes(share), data = at_share, size = 4) +
-    geom_text(
-      aes(share, label = label_pct(captured),
-          hjust = if_else(order == "risk only", -0.25, 1.25),
-          vjust = if_else(order == "risk only", 1.3, -0.3)),
-      data = at_share, colour = INK, family = "Deck", fontface = "bold", size = 5.5
-    ) +
-    annotate("text", x = c(0.215, 0.5), y = c(0.94, 0.6), hjust = 0,
-             label = c("Risk x room value", "Risk only"),
-             family = "Deck", colour = INK, size = 5.5) +
-    scale_colour_manual(values = c("risk x value" = COBALT, "risk only" = OCHRE)) +
-    scale_x_continuous(labels = label_pct) +
-    scale_y_continuous(labels = label_pct) +
-    labs(x = "Bookings contacted", y = "Cancelled room value reached") +
-    theme_deck()
+  ggplot(at_share, aes(captured, order, fill = order == "Room value")) +
+    geom_col(width = 0.5) +
+    geom_vline(xintercept = share, linetype = "42", colour = MUTED, linewidth = 0.7) +
+    label_text(aes(label = label_pct(captured)), hjust = -0.25) +
+    annotate("text", x = share, y = nlevels(at_share$order) + 0.5, label = "Picking at random",
+             hjust = -0.04, family = "Deck", colour = MUTED, size = 5) +
+    scale_fill_manual(values = c("TRUE" = COBALT, "FALSE" = PALE)) +
+    scale_x_continuous(labels = label_pct, expand = expansion(c(0, 0.16))) +
+    labs(x = "Cancelled room value reached", y = NULL) +
+    theme_deck("x") +
+    theme(axis.text.y = element_text(colour = INK, size = rel(1.05)))
 }
 
 #' Cancellation rate per channel with and without repeated rows.
@@ -171,6 +191,7 @@ plot_repeats <- function(comparison) {
     labs(x = "Cancelled", y = NULL) +
     theme_deck("x") +
     theme(legend.position = "top", legend.justification = "left",
+          legend.text = element_text(size = rel(0.95)),
           axis.text.y = element_text(colour = INK, size = rel(1.05)))
 }
 

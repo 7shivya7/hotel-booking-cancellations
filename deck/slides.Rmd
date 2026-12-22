@@ -18,27 +18,29 @@ pct <- label_pct
 num <- scales::label_comma(accuracy = 1)
 r   <- results
 
-channel <- function(name, column, table = r$by_channel) table[[column]][table$channel == name]
+online  <- "Online travel agents"
+channel <- function(name, column) r$by_channel[[column]][r$by_channel$channel == name]
 repeats <- function(name, which) filter(r$repeats, channel == name, rows == which)$rate
 lead <- function(name, band, which = "All rows") {
-  filter(r$by_channel_lead, channel == name, lead_band == band, rows == which)$rate
+  filter(r$by_lead, channel == name, lead_band == band, rows == which)$rate
 }
-online <- "Online travel agents"
-late_online <- mean(r$late$channel == online, na.rm = TRUE)
+moment <- function(name, band) filter(r$moments, moment == name, lead_band == band)$rate
 non_refund <- filter(r$by_deposit, deposit_type == "Non Refund")$rate
-n_repeats <- nrow(r$bookings) - nrow(distinct(r$bookings))
+reach        <- r$at_four_weeks$captured
+reach_unique <- r$at_four_weeks_unique$captured
+plan <- r$test_plan
 ```
 
-<section class="cover split"><div>
+<section class="cover split" style="--n:1"><div>
 <h1>Half of early online bookings never happen</h1>
 
-I analyzed `r num(r$n_raw)` bookings at two hotels in Portugal to find out which ones fall through. When guests booked more than six months ahead through an online travel agent, `r pct(lead(online, "Over 180"))` cancelled or didn't show up.
+I analyzed `r num(r$n_raw)` bookings at two hotels in Portugal to find out which ones fall through, and when it's worth stepping in. Of the bookings made more than six months ahead through an online travel agent, `r pct(lead(online, "Over 180"))` were cancelled or no-shows.
 
 </div><div>
 ![A calendar with one tile for each day from July 2015 to August 2017. Darker tiles are arrival dates where more bookings were cancelled.](../figures/tile-wall.png)
 </div></section>
 
-<section class="solid">
+<section class="solid" style="--n:2">
 <h2>More than a third of bookings fall through</h2>
 <div class="figures">
 <div><b>`r pct(r$overall$rate)`</b>of bookings were cancelled or never turned up</div>
@@ -47,101 +49,133 @@ I analyzed `r num(r$n_raw)` bookings at two hotels in Portugal to find out which
 </div>
 </section>
 
-<section class="split"><div>
-<h2>Booking early is a much bigger risk online</h2>
-
-In the last week before arrival, the two channels look nearly the same. After that they split.
-
-Direct bookings level off at about one in five until six months out. Online bookings keep climbing, from `r pct(lead(online, "0-7"))` to `r pct(lead(online, "Over 180"))`.
-
+<section class="wide" style="--n:3">
+<h2>Booking early is a much bigger risk online, at both hotels</h2>
+<div class="side"><div>
+![Two line charts, one per hotel. Cancellations rise with lead time much faster for online travel agents than for direct bookings.](../figures/lead-time.png)
 </div><div>
-![Line chart. Cancellations rise with lead time much faster for online travel agents than for direct bookings.](../figures/lead-time.png)
-</div></section>
 
-<section class="split"><div>
+In the last week, both channels look about the same.
+
+After that, direct bookings stay near one in five until six months out. Online bookings keep climbing.
+
+<p class="note">Bands are 95% intervals.</p>
+</div></div>
+</section>
+
+<section class="split flip" style="--n:4"><div>
+![Bar chart of booked room value by channel, split into kept and cancelled. The labels show the cancelled part.](../figures/value.png)
+</div><div>
 <h2>Online agents bring the most business and the most cancellations</h2>
 
 <span class="key" style="background:#1b4fa8"></span>Cancelled <span class="key" style="background:#c9d4e8;margin-left:1em"></span>Kept
 
-Online agents account for `r label_euro(channel(online, "cancelled_value"))` of cancelled room value. Size explains part of it, but their guests also cancel more than twice as often as direct guests: `r pct(channel(online, "rate"))` against `r pct(channel("Direct", "rate"))`.
+Size explains part of it. But their guests also cancel more than twice as often as direct guests: `r pct(channel(online, "rate"))` against `r pct(channel("Direct", "rate"))`.
 
 <p class="note">Room value as booked. The data doesn't show which rooms were sold again.</p>
-</div><div>
-![Bar chart of booked room value by channel, split into kept and cancelled. The labels show the cancelled part.](../figures/value.png)
 </div></section>
 
-<section class="split"><div>
-<h2>Almost a third of cancellations come in the last four weeks</h2>
+<section class="wide" style="--n:5">
+<h2>But most cancellations come with weeks of notice</h2>
 
-Those `r num(nrow(r$late))` bookings were worth `r label_euro(sum(r$late$value))`, and they leave the least time to sell the room again. Online agents made `r pct(late_online)` of them.
-
-On top of that, `r num(sum(r$bookings$reservation_status == "No-Show"))` bookings were no-shows.
-
-</div><div>
 ![Column chart of cancellations by weeks before arrival. The last four weeks are highlighted.](../figures/notice.png)
+
+<div class="pair"><p>`r pct(1 - nrow(r$late) / sum(!is.na(r$bookings$notice_days)))` of cancellations come at least four weeks before arrival.</p>
+<p>The other `r num(nrow(r$late))` leave the least time to sell the room again. They were worth `r label_euro(sum(r$late$value))`, and `r num(sum(r$bookings$reservation_status == "No-Show"))` no-shows came on top.</p></div>
+</section>
+
+<section class="cover split" style="--n:6"><div>
+<h2>Four weeks out, the pattern flips</h2>
+
+Early online bookings do most of their cancelling early. The ones still on the books four weeks before arrival are the safest of them: only `r pct(moment("Still booked at four weeks", "Over 180"))` fall through from there.
+
+So a warning based on booking date alone mostly points the hotel at guests who will cancel with plenty of notice.
+
+</div><div>
+![Line chart for online bookings. When booked, risk rises with lead time. Among those still booked at four weeks, it falls.](../figures/four-weeks.png)
 </div></section>
 
-<section class="split"><div>
-<h2>A simple model predicts the risk well enough to act on</h2>
+<section class="split flip" style="--n:7"><div>
+![Bar chart of cancelled room value reached by contacting a fifth of bookings, sorted three ways.](../figures/call-list.png)
+</div><div>
+<h2>At that point, room value beats the risk score</h2>
 
-I trained on arrivals up to the end of 2016 and tested on `r num(r$model$n_test)` arrivals in 2017.
+Say the hotel can contact `r pct(CONTACT_SHARE)` of the bookings still live four weeks out. Taking the most valuable first reaches `r pct(reach[["Room value"]])` of what will be cancelled. Adding my risk model lifts that to `r pct(reach[["Risk times value"]])`.
+
+I'd start with the simple sort. It needs no model and gets most of the benefit.
+
+<p class="note">Tested on 2017 arrivals. Without repeated rows: `r pct(reach_unique[["Room value"]])` and `r pct(reach_unique[["Risk times value"]])`.</p>
+</div></section>
+
+<section class="split" style="--n:8"><div>
+<h2>The model earns its place in planning</h2>
+
+When a booking comes in, the score is a good estimate of its chance of cancelling. That helps forecast how many rooms will come free. Four weeks out, it's much weaker.
 
 ```{r}
-tibble(Model = names(r$model$auc), AUC = sprintf("%.2f", r$model$auc)) |>
+tibble(
+  AUC            = names(r$at_booking$auc),
+  "When booked"  = sprintf("%.2f", r$at_booking$auc),
+  "At four weeks" = sprintf("%.2f", r$at_four_weeks$auc)
+) |>
   knitr::kable()
 ```
 
-I kept the logistic regression. The random forest scores slightly higher, but this one is easier to explain to a front desk.
-
-<p class="note">AUC: 0.5 is guessing, 1 is perfect.</p>
+<p class="note">AUC: 0.5 is guessing, 1 is perfect. Trained on arrivals up to 2016, tested on 2017. The chart shows the logistic regression, which I kept because it's easier to explain.</p>
 </div><div>
 ![Scatter chart of predicted against actual cancellation rates in ten equal groups. The points stay close to the diagonal.](../figures/calibration.png)
 </div></section>
 
-<section class="split"><div>
-<h2>Who to call first: weigh the risk by what the room is worth</h2>
-
-Say the hotel can contact `r pct(CONTACT_SHARE)` of its bookings. Starting with the riskiest reaches `r pct(r$model$captured[["risk only"]])` of the cancelled value. Multiplying risk by room value reaches `r pct(r$model$captured[["risk x value"]])`.
-
-Most of that gain comes from the room value. Sorting by value alone already reaches `r pct(r$model$captured[["value only"]])`, so that is a good place to start without any model.
-
-<p class="note">With repeated rows removed, risk alone reaches `r pct(r$model_unique$captured[["risk only"]])`, value alone `r pct(r$model_unique$captured[["value only"]])` and both together `r pct(r$model_unique$captured[["risk x value"]])`.</p>
-
+<section class="split flip" style="--n:9"><div>
+![Dot chart of cancellation rates by channel, with all rows and without repeats. Groups and offline agents fall sharply.](../figures/repeats.png)
 </div><div>
-![Line chart of cancelled room value reached against share of bookings contacted, for two ways of ordering the list.](../figures/call-list.png)
-</div></section>
-
-<section class="split"><div>
 <h2>One result didn't survive a second look</h2>
 
-`r num(n_repeats)` rows are exact copies of another row. With no booking ID, I can't tell errors from several identical rooms booked together, so I ran the main results both ways.
+`r num(r$n_repeats)` rows are exact copies of another row. With no booking ID, I can't tell errors from several identical rooms booked together, so I ran the main results both ways.
 
-Groups drop from `r pct(repeats("Groups", "All rows"))` to `r pct(repeats("Groups", "Without repeats"))`, so I don't draw conclusions about them. Online agents barely move, and their early bookings still cancel `r pct(lead(online, "Over 180", "Without repeats"))` of the time.
+Groups drop from `r pct(repeats("Groups", "All rows"))` to `r pct(repeats("Groups", "Without repeats"))`, so I don't draw conclusions about them. Online agents barely move.
 
-</div><div>
-![Dot chart of cancellation rates by channel, with all rows and without repeats. Groups and offline agents fall sharply.](../figures/repeats.png)
 </div></section>
 
-<section class="solid">
+<section class="wide" style="--n:10">
+<h2>How I'd test a reconfirmation message</h2>
+
+A message could prompt guests to cancel sooner, or it could do nothing. A simple experiment would settle it.
+
+<ol class="steps">
+<li><b>Who</b>Online bookings still live four weeks before arrival, about `r num(round(plan$per_month, -1))` a month.</li>
+<li><b>Split</b>Half get a message asking them to confirm or cancel. The other half get nothing.</li>
+<li><b>Measure</b>Bookings lost in the last two weeks, including no-shows. Today that's `r scales::percent(plan$baseline, 0.1)`.</li>
+<li><b>Decide</b>`r num(round(2 * plan$per_group, -2))` bookings, or about `r plan$months` months, are enough to spot a drop to `r scales::percent(plan$target, 0.1)`.</li>
+</ol>
+
+<p class="note" style="margin-top:24px">Sized for 80% power at the 5% level. A smaller effect would take longer to confirm.</p>
+</section>
+
+<section class="solid" style="--n:11">
 <h2>What I would do</h2>
-<ol>
-<li><b>Call the valuable, risky bookings first</b>Sort by risk times room value and work down the list. Check each month that the score still holds.</li>
-<li><b>Ask online guests to reconfirm</b>Message them five weeks before arrival, so the hotel hears about cancellations while it can still sell the room. Try it on half of them and compare.</li>
-<li><b>Test a perk for booking direct</b>Direct guests cancel less, but they may be different people. A small test shows whether the channel itself matters.</li>
+<ol class="actions">
+<li><b>Step in at four weeks, not at booking</b>Early cancellations leave time to sell the room again. Contact the highest-value bookings that are still live.</li>
+<li><b>Run the reconfirmation test</b>It costs little, and it shows whether the message works before anyone builds a process around it.</li>
+<li><b>Plan with the risk score</b>Add up the scores for a date to forecast how many rooms will come free, and check it against what happens.</li>
 <li><b>Fix the records</b>Add a booking ID, and check why `r pct(non_refund)` of non-refundable bookings are marked as cancelled.</li>
 </ol>
 </section>
 
-<section class="method">
+<section class="method" style="--n:12">
 <h2>How I did it</h2>
 <div>
 <h3>Data</h3>
 
-[Hotel booking demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) from Kaggle, first published by Antonio, Almeida and Nunes in [Data in Brief, 2019](https://www.sciencedirect.com/science/article/pii/S2352340918315191). I removed `r num(sum(r$removed$n))` rows with no guests, zero nights, an impossible rate or an unknown channel.
+[Hotel booking demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) from Kaggle, first published by Antonio, Almeida and Nunes in [Data in Brief, 2019](https://www.sciencedirect.com/science/article/pii/S2352340918315191). I removed `r num(sum(r$removed$n))` rows with no guests, zero nights, an impossible rate or an unknown channel. Cancelled includes no-shows.
 
 <h3>Room value</h3>
 
 Average daily rate times nights. It is what was booked, not what was lost.
+
+<h3>Intervals</h3>
+
+I resampled arrival dates, not single bookings, because bookings for the same date often cancel together.
 
 </div><div>
 <h3>What I kept out of the model</h3>

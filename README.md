@@ -1,7 +1,9 @@
 
 # Half of early online hotel bookings never happen
 
-I analyzed 119,390 bookings at two hotels in Portugal to find out which ones fall through, what they were worth, and who a hotel should call first.
+[![Tests](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml/badge.svg)](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml)
+
+I analyzed 119,390 bookings at two hotels in Portugal to find out which ones fall through, and when it's worth a hotel stepping in.
 
 **[See the slides (PDF)](deck/slides.pdf)**
 
@@ -11,13 +13,15 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 
 ## What I found
 
-**Booking early is a much bigger risk online.** Online travel agents go from 10% cancelled for bookings made in the last week to 54% for those made more than six months ahead. Direct bookings go from 8% to 26%.
+**Booking early is a much bigger risk online.** Online travel agents go from 10% cancelled for bookings made in the last week to 54% for those made more than six months ahead. Direct bookings go from 8% to 26%. Both hotels show the same gap.
 
-<img src="figures/lead-time.png" width="620" alt="Line chart of cancellation rate by lead time for online travel agents and direct bookings.">
+<img src="figures/lead-time.png" width="760" alt="Line charts of cancellation rate by lead time for online and direct bookings, one per hotel.">
 
-**Sort the call list by risk times room value.** If the hotel contacts 20% of its bookings, that order reaches 55% of the cancelled room value. Sorting by risk alone reaches 31%, and by value alone 50%.
+**Four weeks out, the pattern flips.** Early online bookings do most of their cancelling early. Of the ones still booked four weeks before arrival, only 12% fall through, against 19% for bookings made one to three months ahead.
 
-<img src="figures/call-list.png" width="620" alt="Line chart of cancelled room value reached by share of bookings contacted.">
+<img src="figures/four-weeks.png" width="620" alt="Line chart of cancellation risk by lead time, when booked and among bookings still live at four weeks.">
+
+**At that point, a simple sort nearly matches the model.** Contacting the most valuable 20% of live bookings reaches 43% of the value that will be cancelled. Adding my risk model lifts that to 46%, so I'd start with the sort. The slides include the experiment I'd run to check that contacting guests works.
 
 **One result didn't hold up.** Groups look like the worst channel at 61% cancelled, but that drops to 27% once I remove repeated rows. I report both and don't draw conclusions about groups.
 
@@ -28,12 +32,12 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 | File | What's in it |
 |---|---|
 | `R/data.R` | Reading, checking and cleaning the bookings |
-| `R/metrics.R` | Cancellation rates, room value, notice given |
+| `R/metrics.R` | Rates with bootstrap intervals, notice given, test sizing |
 | `R/model.R` | Three models compared, trained on 2015-2016 and tested on 2017 |
 | `R/plots.R` | One function per chart, with a shared theme |
 | `R/analysis.R` | Puts the results together |
 | `R/export.R` | Prints the slides to PDF |
-| `tests/` | Tests for the cleaning, metrics and model functions |
+| `tests/` | Tests for the cleaning, metrics and model functions, run on every push |
 | `deck/` | The slides as R Markdown, HTML and PDF |
 
 ## Run it

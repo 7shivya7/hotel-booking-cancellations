@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use or refer to this project, please credit it as below."
+title: "Hotel booking cancellations: which bookings fall through, and when to step in"
+type: software
+authors:
+  - given-names: Shivya
+    alias: 7shivya7
+repository-code: "https://github.com/7shivya7/hotel-booking-cancellations"
+date-released: "2026-12-22"
+references:
+  - type: article
+    title: "Hotel booking demand datasets"
+    authors:
+      - family-names: Antonio
+        given-names: Nuno
+      - family-names: de Almeida
+        given-names: Ana
+      - family-names: Nunes
+        given-names: Luis
+    journal: "Data in Brief"
+    volume: 22
+    year: 2019
+    doi: 10.1016/j.dib.2018.11.126

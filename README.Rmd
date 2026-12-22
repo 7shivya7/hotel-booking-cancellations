@@ -11,7 +11,7 @@ reach <- r$at_four_weeks$captured
 ```
 # Half of early online hotel bookings never happen
 
-[![Tests](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml/badge.svg)](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml)
+[![Rebuild and test](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml/badge.svg)](https://github.com/7shivya7/hotel-booking-cancellations/actions/workflows/tests.yml)
 
 I analyzed `r scales::comma(r$n_raw)` bookings at two hotels in Portugal to find out which ones fall through, and when it's worth a hotel stepping in.
 
@@ -62,28 +62,39 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 | `R/model.R` | Three models compared, trained on 2015-2016 and tested on 2017 |
 | `R/plots.R` | One function per chart, with a shared theme |
 | `R/analysis.R` | Puts the results together |
+| `install_packages.R`, `run.R` | Set-up, and the full rebuild |
 | `R/export.R` | Prints the slides to PDF |
 | `results/` | The main numbers, and where each one comes from |
 | `tests/` | Tests for the functions, plus the rerun of the published numbers |
 | `deck/` | The slides as R Markdown, HTML and PDF |
 
-## Run it
+## Rebuild it yourself
 
-You need R 4.3 or newer, pandoc (it comes with RStudio), and Chrome for the PDF.
+Everything you need is in this repository, including the data. There's no account, key or approval to ask for, and nothing depends on my computer. GitHub rebuilds the whole project on Windows, Mac and Linux after every change.
 
-~~~r
-install.packages(c("tidyverse", "ranger", "ragg", "systemfonts", "scales",
-                   "knitr", "rmarkdown", "testthat"))
-~~~
+1. Install [R](https://cran.r-project.org) 4.3 or newer and [pandoc](https://pandoc.org/installing.html) (it comes with RStudio). Chrome is only needed for the PDF.
+2. Download the project:
 
-~~~
-Rscript run.R
-Rscript tests/testthat.R
-~~~
+   ~~~
+   git clone https://github.com/7shivya7/hotel-booking-cancellations
+   cd hotel-booking-cancellations
+   ~~~
+
+3. Install the packages, rebuild everything, and check the numbers:
+
+   ~~~
+   Rscript install_packages.R
+   Rscript run.R
+   Rscript tests/testthat.R
+   ~~~
+
+The rebuild takes about a minute once the packages are installed. This version was built with `r R.version.string` and `r paste(map_chr(c("tidyverse", "ggplot2", "ranger", "rmarkdown"), \(name) paste(name, packageVersion(name))), collapse = ", ")`.
 
 ## Data
 
-[Hotel booking demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) on Kaggle. The file here is the [TidyTuesday copy](https://github.com/rfordatascience/tidytuesday/tree/main/data/2020/2020-02-11) of the same dataset. Original source: Antonio, Almeida and Nunes, "Hotel booking demand datasets", [Data in Brief, 2019](https://www.sciencedirect.com/science/article/pii/S2352340918315191).
+The data is public and needs no permission. The full file is in `data/hotel_bookings.csv`, so you don't have to download it separately.
+
+It's the [Hotel booking demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) dataset from Kaggle. The file here is the [TidyTuesday copy](https://github.com/rfordatascience/tidytuesday/tree/main/data/2020/2020-02-11) of the same dataset. Original source: Antonio, Almeida and Nunes, "Hotel booking demand datasets", [Data in Brief, 2019](https://www.sciencedirect.com/science/article/pii/S2352340918315191).
 
 ## Limits
 
@@ -97,5 +108,13 @@ Rscript tests/testthat.R
 
 - **The results: not for other hotels.** The percentages and the model describe these two hotels in those years. Don't use them as industry benchmarks or to make decisions about another hotel. The method can be rerun on another hotel's bookings.
 - **The data: yes, with credit.** It was published with an [open access article under CC BY 4.0](https://pmc.ncbi.nlm.nih.gov/articles/PMC6297060/). Please credit Antonio, Almeida and Nunes, and check the source's terms for your own use.
-- **The code: please ask me first.** I haven't added a licence yet.
+- **The code and slides: credit me.** See below.
 - **The fonts: yes.** Young Serif and Hind are under the SIL Open Font License, included in `fonts/`.
+
+## Credit
+
+If you use or refer to this code, the slides or the findings, you need to credit me and link back here:
+
+> Shivya (7shivya7). *Hotel booking cancellations: which bookings fall through, and when to step in*. 2026. https://github.com/7shivya7/hotel-booking-cancellations
+
+You can also use **Cite this repository** at the top of the GitHub page. This covers my own work. The data belongs to its authors, so credit them separately.

@@ -1,0 +1,124 @@
+---
+pagetitle: "Hotel booking cancellations"
+lang: en
+output:
+  html_document:
+    theme: null
+    highlight: null
+    mathjax: null
+    css: report.css
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.width = 6.2, fig.height = 4, dpi = 200)
+for (f in c("01_clean", "02_analysis", "03_model", "04_charts", "05_checks"))
+  source(file.path("R", paste0(f, ".R")))
+
+p0  <- function(x) scales::percent(x, accuracy = 1)
+num <- function(x) scales::comma(x, accuracy = 1)
+eur <- function(x) sprintf("\u20ac%.1fM", x / 1e6)
+seg <- function(name, col, data = by_segment) data[[col]][data$market_segment == name]
+rob <- function(name, col) robust[[col]][robust$cut == name]
+lead <- function(h, b) by_lead$rate[by_lead$hotel == h & by_lead$lead_band == b]
+top <- risk_groups[5, ]; low <- risk_groups[1, ]
+u_seg <- segment_table(unique_bookings)
+last_month <- filter(notice, band %in% c("0-7 days", "8-30 days"))
+nonref <- filter(by_deposit, deposit_type == "Non Refund")
+ota_share <- seg("Online TA", "cancelled_value") / money$cancelled
+u_top <- test_unique |>
+  mutate(risk = predict(fit_unique, test_unique, type = "response"), group = ntile(risk, 5)) |>
+  filter(group == 5) |> summarise(rate = mean(is_canceled)) |> pull(rate)
+```
+
+<header class="top"><div>
+<h1>The earlier people book a hotel room, the more likely they are to cancel</h1>
+<p>I used R to look at `r num(nrow(raw))` bookings at two hotels in Portugal, with arrivals from July 2015 to August 2017. I wanted to know which bookings fall through, what they were worth, and what a hotel could do about it.</p>
+<div class="figures">
+<div><b>`r p0(overall$rate)`</b><span>of bookings were cancelled or didn't show up</span></div>
+<div><b>`r eur(money$cancelled)`</b><span>in booked room value on those stays</span></div>
+<div><b>`r p0(ota_share)`</b><span>of that value came through online travel agents</span></div>
+</div>
+</div></header>
+<main>
+
+## Booking early is the clearest warning sign
+
+At the city hotel, `r p0(lead("City Hotel", "0-7 days"))` of bookings made in the last week before arrival were cancelled. For bookings made more than a year ahead it was `r p0(lead("City Hotel", "Over a year"))`. The resort follows the same pattern at a lower level.
+
+```{r, fig.alt="Line chart of cancellation rate by days between booking and arrival. It rises at every step for both the city and the resort hotel."}
+chart_lead
+```
+
+## Online travel agents carry most of the cancelled value
+
+Stays booked through online travel agents made up `r eur(seg("Online TA", "cancelled_value"))` of the `r eur(money$cancelled)` cancelled. They bring in the most bookings, so some of that is just size. But they also cancel more: `r p0(seg("Online TA", "rate"))` of their bookings, against `r p0(seg("Direct", "rate"))` when guests book with the hotel directly.
+
+```{r, fig.alt="Bar chart of the booked value of cancelled stays by booking channel. Online travel agents are by far the largest."}
+chart_segment
+```
+
+This is the value of the rooms as booked, not money lost. The data doesn't show which rooms were sold again or which deposits the hotel kept.
+
+## Most cancellations leave time to resell the room
+
+`r p0(1 - sum(last_month$share))` of cancellations came more than 30 days before arrival. The harder ones are the `r num(sum(last_month$cancellations))` that came within 30 days, worth `r eur(sum(last_month$value))` as booked. Another `r num(sum(bookings$reservation_status == "No-Show"))` bookings were no-shows.
+
+```{r, fig.alt="Column chart of how much notice cancellations gave before arrival."}
+chart_notice
+```
+
+## A simple model can point to the riskiest bookings
+
+I trained a logistic regression on 2015 and 2016 arrivals, then tested it on 2017 arrivals it had never seen. In the fifth of bookings it scored as riskiest, `r p0(top$actual)` were cancelled. In the lowest fifth it was `r p0(low$actual)`.
+
+```{r, fig.alt="Column chart of actual cancellation rate in 2017 for five groups of bookings sorted by predicted risk. It rises with predicted risk."}
+chart_risk
+```
+
+The riskiest fifth held `r p0(top$share_of_cancellations)` of all 2017 cancellations. The AUC is `r sprintf("%.2f", test_auc)`, where 0.5 is guessing and 1 is perfect. That is good enough to decide who to contact first, but not to refuse a booking.
+
+## What changed when I questioned the data
+
+About a quarter of the rows are exact copies of another row. There is no booking ID, so I can't tell whether they are errors or, say, ten identical rooms booked for one group. I kept them, then ran the main results again without them.
+
+```{r, fig.alt="Dot chart comparing cancellation rates by channel with every row and with repeated rows removed. Groups drop the most, online travel agents barely move."}
+chart_robust
+```
+
+The groups figure falls from `r p0(rob("Groups", "rate_all"))` to `r p0(rob("Groups", "rate_unique"))`, so I wouldn't build a policy on it. The result for online travel agents barely moves, and the lead time pattern is still there: `r p0(rob("Booked 0-7 days ahead", "rate_unique"))` for bookings made in the last week against `r p0(rob("Booked over 180 days ahead", "rate_unique"))` for those made over 180 days ahead.
+
+## What I would do
+
+1. **Ask early online bookings to reconfirm.** Send a message about 45 days before arrival to guests who booked through an online agent more than 90 days ahead. The aim is to move late cancellations earlier, while the room can still be sold. Try it on half of them first and compare.
+2. **Give guests a reason to book direct.** Direct bookings cancel less than half as often. Part of that may be the type of guest, so I would test a small perk before spending much on it.
+3. **Use the risk score to choose who to contact.** Start with the top fifth, and check each month whether the score still holds up.
+4. **Fix the records.** Add a booking ID, and look into the non-refundable bookings. `r p0(nonref$rate)` of them are marked as cancelled, which looks more like how they were recorded than how guests behave.
+
+## How I did it
+
+I removed `r num(sum(removed$rows))` rows that couldn't be real stays:
+
+```{r}
+knitr::kable(removed, col.names = c("Reason", "Rows removed"), format.args = list(big.mark = ","))
+```
+
+Cancelled includes no-shows. Room value is the average daily rate times the number of nights. I left country, assigned room, booking changes and parking out of the model because they can be updated after the booking is made, which would give away the answer.
+
+<details><summary>Full results with and without repeated rows</summary>
+
+```{r}
+robust |>
+  transmute(cut, num(bookings_all), p0(rate_all), num(bookings_unique), p0(rate_unique)) |>
+  knitr::kable(col.names = c("Bookings", "All rows", "Cancelled", "Without repeats", "Cancelled"), align = "lrrrr")
+```
+
+Without repeated rows the model's AUC is `r sprintf("%.2f", auc_unique)`, and `r p0(u_top)` of its riskiest fifth were cancelled.
+
+</details>
+
+**Limits.** This is two hotels in one country, from before 2020. The patterns show what goes along with cancelling, not what causes it, so each recommendation needs a test.
+
+<footer>Data: [Hotel booking demand on Kaggle](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand), originally published by Antonio, Almeida and Nunes in [Data in Brief, 2019](https://www.sciencedirect.com/science/article/pii/S2352340918315191). Built in R with tidyverse and R Markdown.</footer>
+</main>

@@ -30,7 +30,7 @@ Each tile is one day of arrivals. The darker it is, the more bookings were cance
 | | |
 |---|---|
 | **Type of project** | Exploratory analysis, predictive model and slide deck |
-| **Language** | R, with some CSS for the slides |
+| **Language** | R, with some HTML and CSS for the slides |
 | **Data work** | tidyverse (dplyr, tidyr, readr, purrr, lubridate) |
 | **Charts** | ggplot2, ragg |
 | **Models** | Logistic regression (base R `glm`), random forest (ranger) |
